@@ -1,0 +1,6 @@
+{
+  "name": "ClarityWard — Predictive Clinical Risk Analytics",
+  "description": "AI-powered predictive analytics platform for early identification, stratification, and intervention planning for high-risk patients.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

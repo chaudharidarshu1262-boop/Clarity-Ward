@@ -1,0 +1,363 @@
+{
+  "entities": {
+    "ClinicianProfile": {
+      "title": "ClinicianProfile",
+      "description": "Authenticated clinician workspace profile with PII isolated to owner only.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the clinician."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1,
+          "description": "Clinician full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Clinician email address."
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Hospital unit or specialty department."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "department", "createdAt", "updatedAt"]
+    },
+    "Patient": {
+      "title": "Patient",
+      "description": "Monitored inpatient or high-risk outpatient record with vitals, labs, and AI predictive risk metrics.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the owning clinician."
+        },
+        "mrn": {
+          "type": "string",
+          "maxLength": 32,
+          "minLength": 3,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Medical Record Number identifier."
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 2,
+          "description": "Patient full name."
+        },
+        "age": {
+          "type": "number",
+          "description": "Patient age in years (0-125)."
+        },
+        "sex": {
+          "type": "string",
+          "enum": ["M", "F", "Other"],
+          "description": "Biological sex."
+        },
+        "ward": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 2,
+          "description": "Assigned clinical ward or care unit."
+        },
+        "bed": {
+          "type": "string",
+          "maxLength": 24,
+          "minLength": 1,
+          "description": "Bed or room identifier."
+        },
+        "primaryDiagnosis": {
+          "type": "string",
+          "maxLength": 160,
+          "minLength": 2,
+          "description": "Primary clinical diagnosis."
+        },
+        "comorbidities": {
+          "type": "array",
+          "description": "Bounded list of up to 12 comorbidity labels."
+        },
+        "vitals": {
+          "type": "object",
+          "description": "Current vital signs map (hr, sbp, dbp, spo2, rr, tempC)."
+        },
+        "labs": {
+          "type": "object",
+          "description": "Current laboratory biomarkers map (lactate, wbc, creatinine, bnp, hemoglobin, crp)."
+        },
+        "vitalsHistory": {
+          "type": "array",
+          "description": "Bounded 24-hour longitudinal vital sign readings (up to 24 entries)."
+        },
+        "overallRiskScore": {
+          "type": "number",
+          "description": "Composite AI predictive risk score from 0 to 100."
+        },
+        "riskTier": {
+          "type": "string",
+          "enum": ["Critical", "High", "Moderate", "Low"],
+          "description": "Clinical risk stratification tier."
+        },
+        "readmission30dProb": {
+          "type": "number",
+          "description": "30-day unplanned readmission probability percentage (0-100)."
+        },
+        "deterioration24hProb": {
+          "type": "number",
+          "description": "24-hour clinical deterioration probability percentage (0-100)."
+        },
+        "sepsisRiskProb": {
+          "type": "number",
+          "description": "Early sepsis onset probability percentage (0-100)."
+        },
+        "estimatedLeadTimeHours": {
+          "type": "number",
+          "description": "Predicted early identification lead time in hours."
+        },
+        "confidenceInterval": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Model confidence interval string."
+        },
+        "clinicalSummary": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Concise AI clinical risk synthesis."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active Surveillance", "Escalated", "Stabilized", "Discharged"],
+          "description": "Current patient surveillance workflow state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of patient enrollment."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest clinical update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "mrn",
+        "fullName",
+        "age",
+        "sex",
+        "ward",
+        "bed",
+        "primaryDiagnosis",
+        "comorbidities",
+        "vitals",
+        "labs",
+        "vitalsHistory",
+        "overallRiskScore",
+        "riskTier",
+        "readmission30dProb",
+        "deterioration24hProb",
+        "sepsisRiskProb",
+        "estimatedLeadTimeHours",
+        "confidenceInterval",
+        "clinicalSummary",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RiskAssessment": {
+      "title": "RiskAssessment",
+      "description": "Detailed AI risk prediction snapshot with SHAP-style feature attributions, trajectory forecast, and recommended interventions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the clinician who triggered the assessment."
+        },
+        "patientId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent patient document ID."
+        },
+        "overallRiskScore": {
+          "type": "number",
+          "description": "Predicted risk score (0-100)."
+        },
+        "riskTier": {
+          "type": "string",
+          "enum": ["Critical", "High", "Moderate", "Low"],
+          "description": "Predicted risk tier."
+        },
+        "readmission30dProb": {
+          "type": "number",
+          "description": "30-day readmission probability (0-100)."
+        },
+        "deterioration24hProb": {
+          "type": "number",
+          "description": "24-hour deterioration probability (0-100)."
+        },
+        "sepsisRiskProb": {
+          "type": "number",
+          "description": "Sepsis probability (0-100)."
+        },
+        "estimatedLeadTimeHours": {
+          "type": "number",
+          "description": "Lead time window in hours."
+        },
+        "confidenceInterval": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Confidence interval range."
+        },
+        "clinicalSummary": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "AI-generated clinical risk synthesis."
+        },
+        "topRiskDrivers": {
+          "type": "array",
+          "description": "Bounded array of up to 8 feature attribution drivers."
+        },
+        "recommendedInterventions": {
+          "type": "array",
+          "description": "Bounded array of up to 8 prioritized clinical interventions."
+        },
+        "trajectoryForecast": {
+          "type": "array",
+          "description": "Bounded array of up to 8 forecast timepoints."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of assessment creation."
+        }
+      },
+      "required": [
+        "ownerId",
+        "patientId",
+        "overallRiskScore",
+        "riskTier",
+        "readmission30dProb",
+        "deterioration24hProb",
+        "sepsisRiskProb",
+        "estimatedLeadTimeHours",
+        "confidenceInterval",
+        "clinicalSummary",
+        "topRiskDrivers",
+        "recommendedInterventions",
+        "trajectoryForecast",
+        "createdAt"
+      ]
+    },
+    "ClinicalNote": {
+      "title": "ClinicalNote",
+      "description": "Care-team escalation log or intervention note tied to a patient.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authoring clinician."
+        },
+        "patientId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent patient document ID."
+        },
+        "authorName": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1,
+          "description": "Clinician display name."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Intervention", "Escalation", "Clinical Review", "Handoff"],
+          "description": "Note classification."
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 1000,
+          "minLength": 2,
+          "description": "Clinical intervention or handoff text."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "Completed"],
+          "description": "Action status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of note creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of note update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "patientId",
+        "authorName",
+        "category",
+        "content",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/ClinicianProfile"
+      },
+      "description": "Private clinician profile document containing email and department."
+    },
+    "/patients/{patientId}": {
+      "schema": {
+        "$ref": "#/entities/Patient"
+      },
+      "description": "Patient records owned and monitored by the authenticated clinician."
+    },
+    "/patients/{patientId}/assessments/{assessmentId}": {
+      "schema": {
+        "$ref": "#/entities/RiskAssessment"
+      },
+      "description": "Historical AI predictive risk assessments for a patient."
+    },
+    "/patients/{patientId}/notes/{noteId}": {
+      "schema": {
+        "$ref": "#/entities/ClinicalNote"
+      },
+      "description": "Care-team clinical notes and escalation actions for a patient."
+    }
+  }
+}

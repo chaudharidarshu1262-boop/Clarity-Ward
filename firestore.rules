@@ -1,0 +1,294 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Primitives
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidClinicianProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'department', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'department', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVitalsMap(vitals) {
+      return vitals is map
+        && vitals.keys().hasAll(['hr', 'sbp', 'dbp', 'spo2', 'rr', 'tempC'])
+        && vitals.keys().hasOnly(['hr', 'sbp', 'dbp', 'spo2', 'rr', 'tempC'])
+        && vitals.hr is number && vitals.hr >= 20 && vitals.hr <= 260
+        && vitals.sbp is number && vitals.sbp >= 40 && vitals.sbp <= 280
+        && vitals.dbp is number && vitals.dbp >= 20 && vitals.dbp <= 180
+        && vitals.spo2 is number && vitals.spo2 >= 50 && vitals.spo2 <= 100
+        && vitals.rr is number && vitals.rr >= 4 && vitals.rr <= 70
+        && vitals.tempC is number && vitals.tempC >= 30 && vitals.tempC <= 43;
+    }
+
+    function isValidLabsMap(labs) {
+      return labs is map
+        && labs.keys().hasAll(['lactate', 'wbc', 'creatinine', 'bnp', 'hemoglobin', 'crp'])
+        && labs.keys().hasOnly(['lactate', 'wbc', 'creatinine', 'bnp', 'hemoglobin', 'crp'])
+        && labs.lactate is number && labs.lactate >= 0 && labs.lactate <= 30
+        && labs.wbc is number && labs.wbc >= 0 && labs.wbc <= 150
+        && labs.creatinine is number && labs.creatinine >= 0 && labs.creatinine <= 25
+        && labs.bnp is number && labs.bnp >= 0 && labs.bnp <= 50000
+        && labs.hemoglobin is number && labs.hemoglobin >= 2 && labs.hemoglobin <= 25
+        && labs.crp is number && labs.crp >= 0 && labs.crp <= 600;
+    }
+
+    function isValidPatient(data) {
+      return data.keys().hasAll([
+          'ownerId', 'mrn', 'fullName', 'age', 'sex', 'ward', 'bed',
+          'primaryDiagnosis', 'comorbidities', 'vitals', 'labs', 'vitalsHistory',
+          'overallRiskScore', 'riskTier', 'readmission30dProb', 'deterioration24hProb',
+          'sepsisRiskProb', 'estimatedLeadTimeHours', 'confidenceInterval',
+          'clinicalSummary', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'mrn', 'fullName', 'age', 'sex', 'ward', 'bed',
+          'primaryDiagnosis', 'comorbidities', 'vitals', 'labs', 'vitalsHistory',
+          'overallRiskScore', 'riskTier', 'readmission30dProb', 'deterioration24hProb',
+          'sepsisRiskProb', 'estimatedLeadTimeHours', 'confidenceInterval',
+          'clinicalSummary', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.mrn is string && data.mrn.size() >= 3 && data.mrn.size() <= 32 && data.mrn.matches('^[A-Z0-9\\-]+$')
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+        && data.age is number && data.age >= 0 && data.age <= 125
+        && data.sex in ['M', 'F', 'Other']
+        && data.ward is string && data.ward.size() >= 2 && data.ward.size() <= 64
+        && data.bed is string && data.bed.size() >= 1 && data.bed.size() <= 24
+        && data.primaryDiagnosis is string && data.primaryDiagnosis.size() >= 2 && data.primaryDiagnosis.size() <= 160
+        && data.comorbidities is list && data.comorbidities.size() <= 12
+        && (data.comorbidities.size() == 0 || (data.comorbidities[0] is string && data.comorbidities[0].size() <= 80))
+        && isValidVitalsMap(data.vitals)
+        && isValidLabsMap(data.labs)
+        && data.vitalsHistory is list && data.vitalsHistory.size() <= 24
+        && (data.vitalsHistory.size() == 0 || data.vitalsHistory[0] is map)
+        && data.overallRiskScore is number && data.overallRiskScore >= 0 && data.overallRiskScore <= 100
+        && data.riskTier in ['Critical', 'High', 'Moderate', 'Low']
+        && data.readmission30dProb is number && data.readmission30dProb >= 0 && data.readmission30dProb <= 100
+        && data.deterioration24hProb is number && data.deterioration24hProb >= 0 && data.deterioration24hProb <= 100
+        && data.sepsisRiskProb is number && data.sepsisRiskProb >= 0 && data.sepsisRiskProb <= 100
+        && data.estimatedLeadTimeHours is number && data.estimatedLeadTimeHours >= 0 && data.estimatedLeadTimeHours <= 168
+        && data.confidenceInterval is string && data.confidenceInterval.size() >= 3 && data.confidenceInterval.size() <= 40
+        && data.clinicalSummary is string && data.clinicalSummary.size() >= 5 && data.clinicalSummary.size() <= 1200
+        && data.status in ['Active Surveillance', 'Escalated', 'Stabilized', 'Discharged']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAssessment(data, patientId) {
+      return data.keys().hasAll([
+          'ownerId', 'patientId', 'overallRiskScore', 'riskTier',
+          'readmission30dProb', 'deterioration24hProb', 'sepsisRiskProb',
+          'estimatedLeadTimeHours', 'confidenceInterval', 'clinicalSummary',
+          'topRiskDrivers', 'recommendedInterventions', 'trajectoryForecast', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'patientId', 'overallRiskScore', 'riskTier',
+          'readmission30dProb', 'deterioration24hProb', 'sepsisRiskProb',
+          'estimatedLeadTimeHours', 'confidenceInterval', 'clinicalSummary',
+          'topRiskDrivers', 'recommendedInterventions', 'trajectoryForecast', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.patientId is string && data.patientId == patientId && isValidId(data.patientId)
+        && data.overallRiskScore is number && data.overallRiskScore >= 0 && data.overallRiskScore <= 100
+        && data.riskTier in ['Critical', 'High', 'Moderate', 'Low']
+        && data.readmission30dProb is number && data.readmission30dProb >= 0 && data.readmission30dProb <= 100
+        && data.deterioration24hProb is number && data.deterioration24hProb >= 0 && data.deterioration24hProb <= 100
+        && data.sepsisRiskProb is number && data.sepsisRiskProb >= 0 && data.sepsisRiskProb <= 100
+        && data.estimatedLeadTimeHours is number && data.estimatedLeadTimeHours >= 0 && data.estimatedLeadTimeHours <= 168
+        && data.confidenceInterval is string && data.confidenceInterval.size() >= 3 && data.confidenceInterval.size() <= 40
+        && data.clinicalSummary is string && data.clinicalSummary.size() >= 5 && data.clinicalSummary.size() <= 1200
+        && data.topRiskDrivers is list && data.topRiskDrivers.size() <= 8
+        && (data.topRiskDrivers.size() == 0 || data.topRiskDrivers[0] is map)
+        && data.recommendedInterventions is list && data.recommendedInterventions.size() <= 8
+        && (data.recommendedInterventions.size() == 0 || data.recommendedInterventions[0] is map)
+        && data.trajectoryForecast is list && data.trajectoryForecast.size() <= 8
+        && (data.trajectoryForecast.size() == 0 || data.trajectoryForecast[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidClinicalNote(data, patientId) {
+      return data.keys().hasAll([
+          'ownerId', 'patientId', 'authorName', 'category', 'content', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'patientId', 'authorName', 'category', 'content', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.patientId is string && data.patientId == patientId && isValidId(data.patientId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.category in ['Intervention', 'Escalation', 'Clinical Review', 'Handoff']
+        && data.content is string && data.content.size() >= 2 && data.content.size() <= 1000
+        && data.status in ['Open', 'Completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // Clinician Profile (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidClinicianProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidClinicianProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Patient Cohort Records
+    match /patients/{patientId} {
+      allow get: if isSignedIn() && isValidId(patientId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(patientId)
+        && isValidPatient(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(patientId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'Discharged'
+        && isValidPatient(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().mrn == existing().mrn
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Risk Assessment & Clinical Vitals/Labs
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'vitals', 'labs', 'vitalsHistory', 'overallRiskScore', 'riskTier',
+            'readmission30dProb', 'deterioration24hProb', 'sepsisRiskProb',
+            'estimatedLeadTimeHours', 'confidenceInterval', 'clinicalSummary',
+            'status', 'updatedAt'
+          ]) ||
+          // Action: Update Ward/Bed or Workflow Status
+          incoming().diff(existing()).affectedKeys().hasOnly(['ward', 'bed', 'status', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(patientId)
+        && existing().ownerId == request.auth.uid;
+
+      // Master Gate Subcollection: Risk Assessments
+      match /assessments/{assessmentId} {
+        allow get: if isSignedIn()
+          && isValidId(patientId)
+          && isValidId(assessmentId)
+          && exists(/databases/$(database)/documents/patients/$(patientId))
+          && get(/databases/$(database)/documents/patients/$(patientId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && isValidId(patientId)
+          && resource.data.ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/patients/$(patientId))
+          && get(/databases/$(database)/documents/patients/$(patientId)).data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(patientId)
+          && isValidId(assessmentId)
+          && isValidAssessment(incoming(), patientId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/patients/$(patientId))
+          && get(/databases/$(database)/documents/patients/$(patientId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(patientId)
+          && isValidId(assessmentId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/patients/$(patientId))
+          && get(/databases/$(database)/documents/patients/$(patientId)).data.ownerId == request.auth.uid;
+      }
+
+      // Master Gate Subcollection: Clinical Notes & Escalation Logs
+      match /notes/{noteId} {
+        allow get: if isSignedIn()
+          && isValidId(patientId)
+          && isValidId(noteId)
+          && exists(/databases/$(database)/documents/patients/$(patientId))
+          && get(/databases/$(database)/documents/patients/$(patientId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && isValidId(patientId)
+          && resource.data.ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/patients/$(patientId))
+          && get(/databases/$(database)/documents/patients/$(patientId)).data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(patientId)
+          && isValidId(noteId)
+          && isValidClinicalNote(incoming(), patientId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/patients/$(patientId))
+          && get(/databases/$(database)/documents/patients/$(patientId)).data.ownerId == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(patientId)
+          && isValidId(noteId)
+          && existing().ownerId == request.auth.uid
+          && existing().status != 'Completed'
+          && isValidClinicalNote(incoming(), patientId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().patientId == existing().patientId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'content', 'updatedAt'])
+          && exists(/databases/$(database)/documents/patients/$(patientId))
+          && get(/databases/$(database)/documents/patients/$(patientId)).data.ownerId == request.auth.uid;
+        allow delete: if isVerifiedUser()
+          && isValidId(patientId)
+          && isValidId(noteId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/patients/$(patientId))
+          && get(/databases/$(database)/documents/patients/$(patientId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}
